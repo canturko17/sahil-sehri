@@ -1,0 +1,967 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Sahil Şehri – Oyunu oyna</title><link rel="canonical" href="https://canturko.com/oyunlar/sahil-sehri/"><style>
+*{box-sizing:border-box}body{margin:0;background:#151b21;color:white;font-family:Arial,sans-serif;overflow:hidden}canvas{display:block}.hud{position:absolute;inset:20px auto auto 20px;padding:15px 18px;background:#101820df;border-left:4px solid #efbb50;max-width:340px;text-shadow:1px 2px 3px #000}.hud h1{font-size:30px;font-weight:900;letter-spacing:-1px;margin:0 0 10px;color:white;text-shadow:-1px -1px #111,2px 2px #111,3px 3px #111}.hud h1 span{color:#87b681;font-size:38px}.hud p{font-size:14px;line-height:1.5;margin:5px 0}.mission{color:#ffdc78}.bottom{position:absolute;bottom:20px;left:20px;background:#101820df;padding:12px;line-height:1.6;font-size:12px}.notice{position:absolute;bottom:25px;left:50%;transform:translateX(-50%);background:#111d;padding:10px;white-space:nowrap}.error{position:absolute;inset:0;background:#221a1a;padding:40px;display:none}
+
+.shore-nav,.vehicle-action,.touch-controls button{background:#102432e8;color:#fff;border:1px solid #aac6c8;border-radius:9px;font:700 14px Arial,sans-serif}
+.shore-nav{position:absolute;top:20px;left:50%;transform:translateX(-50%);padding:9px 13px;white-space:nowrap}
+#shoreArrow{display:inline-block;margin-right:6px;color:#ffdc78}.vehicle-action{position:absolute;bottom:24px;right:20px;padding:13px 16px;cursor:pointer}.vehicle-action:disabled{opacity:.65;cursor:default}
+#shoreArrow[hidden],.swim-status[hidden]{display:none}
+.swim-status{display:block;margin-top:5px;color:#abe6ec;font-size:13px}
+.flight-panel{position:absolute;right:20px;bottom:148px;max-width:min(275px,calc(100vw - 42px));padding:11px 13px;border:1px solid #668b95;border-radius:9px;background:#102432ed;color:#e4f5f6;font:13px/1.45 Arial,sans-serif}
+.flight-panel[hidden]{display:none}.flight-panel strong{display:block;color:#fff}.flight-panel button{display:block;width:100%;margin-top:8px;padding:9px 12px;background:#aee5e8;border:0;border-radius:7px;color:#153040;font:700 13px Arial,sans-serif;cursor:pointer}.flight-panel button[disabled]{cursor:default;opacity:.65}
+.flight-panel button[hidden]{display:none}
+.portal-back{display:inline-block;margin-top:5px;color:#dceaf0;font-size:12px}.portal-back:hover,.portal-back:focus-visible{color:#ffdc78}
+.touch-controls{display:none}canvas{touch-action:none}
+.notice:empty{display:none}
+.destination{margin-left:8px;border:1px solid #668b95;border-radius:5px;padding:3px 5px;background:#153340;color:#fff;font:inherit;font-size:12px}
+.drive-readout{position:absolute;right:20px;bottom:79px;padding:9px 13px;background:#102432e8;border:1px solid #668b95;border-radius:9px;font-size:14px;text-align:right}
+.drive-readout strong{display:block;font-size:20px}.drive-readout[hidden]{display:none}
+</style>
+<link rel="stylesheet" href="sehir-ekran.css?v=3">
+<link rel="stylesheet" href="sehir-la.css">
+<meta name="theme-color" content="#151b21">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sahil Şehri">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="sehir.webmanifest">
+<link rel="apple-touch-icon" sizes="192x192" href="sahil-192.png">
+</head><body>
+<div class="hud"><h1 class="game-logo">SAHİL <span>ŞEHRİ</span></h1><p class="mission" id="mission" role="status"></p><p id="missionGuide"><span id="missionArrow" aria-hidden="true">↑</span><span id="missionDistance"></span></p><p id="missionProgress">0 / 3 araç garajda</p><label class="character-picker"><select id="characterSelect" aria-label="Karakter seç"></select></label><a id="losAngelesLink" href="?mod=los-angeles">Los Angeles’a uç</a><a class="portal-back" href="https://canturko.com/oyunlar/sahil-sehri/">← Oyun sayfası</a></div>
+<div class="bottom">WASD / ok tuşları: yürü, sür veya yüz · Shift: koş · Fare: kamera<br>F: arabayı al / araca bin veya in · C: motor kamerası<br>1–3: karakter değiştir · P: telefon · R: yeniden başlat</div><div class="shore-nav" aria-label="Kumsal yönü"><span id="shoreArrow" aria-hidden="true">↑</span><span id="shoreDistance">Kumsal</span><select id="destination" class="destination" aria-label="Rota seç"><option value="shore">Kumsal</option><option value="jetSki">Jet ski</option><option value="airport">Havalimanı</option><option value="garage">Servis garajı</option><option value="airplane">Uçak</option><option value="helicopter">Helikopter</option><option value="desert">Çöl kasabası</option></select><span id="swimStatus" class="swim-status" role="status" hidden>Yüzüyorsun</span></div>
+<div id="gameTools" class="game-tools" aria-label="Oyun araçları"><button id="fullscreenToggle" type="button" aria-pressed="false">Tam ekran</button></div>
+<div id="flightPanel" class="flight-panel" hidden><strong id="flightAltitude">0 m irtifa</strong><span id="flightHint">W / ↑ ile kalk</span><button id="flightLand" type="button" hidden>Otomatik iniş (L)</button></div>
+<div id="citySpeed" class="drive-readout" hidden><strong id="speedValue">0 km/sa</strong><span id="carName"></span><button id="motorCameraToggle" type="button" aria-pressed="false" title="Motor kamerası (C)" hidden>Kamera (C)</button></div>
+<button class="vehicle-action" id="vehicleAction" type="button" disabled>Araca bin (F)</button>
+<div class="touch-controls" aria-label="Hareket düğmeleri"><button type="button" data-move="w" aria-label="İleri">↑</button><button type="button" data-move="a" aria-label="Sol">←</button><button type="button" data-move="s" aria-label="Geri">↓</button><button type="button" data-move="d" aria-label="Sağ">→</button></div>
+<div class="notice" id="notice">Kamera için oyun ekranına tıkla.</div><div class="error" id="error">3B oyun yüklenemedi. Sayfayı yenileyip yeniden deneyebilirsin.</div>
+<script src="three.min.js"></script>
+<script src="bmw-araclari.js"></script>
+<script src="sehir-karakterleri.js?v=4"></script>
+<script src="sehir-bolge.js?v=4"></script>
+<script src="sehir-binalari.js?v=2"></script>
+<script src="sehir-sahili.js?v=3"></script>
+<script src="sehir-tekneleri.js"></script>
+<script src="sehir-yuzuculer.js"></script>
+<script src="sehir-kopekbaligi.js?v=2"></script>
+<script src="sehir-jet-ski.js"></script>
+<script src="sehir-oturanlar.js"></script>
+<script src="sehir-hava-araclari.js?v=2"></script>
+<script src="sehir-uzak-dunya.js"></script>
+<script src="sehir-ucus.js?v=3"></script>
+<script src="sehir-telefon.js?v=2"></script>
+<script src="sehir-tam-ekran.js"></script>
+<script>
+'use strict';
+
+function showGameError(error) {
+  if (error) console.error(error);
+  document.querySelector('#error').style.display = 'block';
+}
+
+function startGame() {
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8bd1f2);
+scene.fog = new THREE.Fog(0xc4e4ef, 115, 740);
+function gameViewport() {
+  const visible = window.visualViewport;
+  const flat = visible && Math.abs(visible.scale - 1) < .01;
+  return {
+    width: Math.max(1, Math.floor(flat ? visible.width : window.innerWidth)),
+    height: Math.max(1, Math.floor(flat ? visible.height : window.innerHeight)),
+  };
+}
+
+const initialViewport = gameViewport();
+const camera = new THREE.PerspectiveCamera(60, initialViewport.width / initialViewport.height, .12, 1350);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.5 : 1.75));
+renderer.setSize(initialViewport.width, initialViewport.height, false);
+document.body.style.setProperty('--game-width', `${initialViewport.width}px`);
+document.body.style.setProperty('--game-height', `${initialViewport.height}px`);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.prepend(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe8f6ff, 0x9f8966, 1.86));
+const sun = new THREE.DirectionalLight(0xffefcf, 2.25);
+sun.position.set(.62, .63, -.46);
+scene.add(sun);
+const sky = new THREE.Mesh(new THREE.SphereGeometry(975, 36, 20), new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  uniforms: { sunDirection: { value: sun.position.clone().normalize() } },
+  vertexShader: `
+    varying vec3 skyPosition;
+    void main() {
+      skyPosition = position;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: `
+    uniform vec3 sunDirection;
+    varying vec3 skyPosition;
+    void main() {
+      vec3 direction = normalize(skyPosition);
+      float altitude = clamp(direction.y, 0.0, 1.0);
+      float sunAngle = max(dot(direction, sunDirection), 0.0);
+      vec3 horizon = vec3(.59, .82, .92);
+      vec3 upperSky = vec3(.055, .37, .76);
+      vec3 color = mix(horizon, upperSky, pow(altitude, .55));
+      color += pow(sunAngle, 28.0) * vec3(.13, .096, .065);
+      color += smoothstep(.99940, .99969, sunAngle) * vec3(.86, .77, .53);
+      gl_FragColor = vec4(color, 1.0);
+      #include <colorspace_fragment>
+    }`
+}));
+sky.renderOrder = -10;
+scene.add(sky);
+const coast = SehirSahili.create(THREE, scene);
+const distantWorld = SehirUzakDunya.create(THREE, scene, SehirSahili);
+const boats = SehirTekneleri.create(THREE, scene);
+const swimmers = SehirYuzuculer.create(THREE, scene, SehirSahili);
+const shark = SehirKopekbaligi.create(THREE, scene, SehirSahili);
+const beachVisitors = SehirOturanlar.create(THREE, scene, SehirSahili);
+const jetSkiModel = SehirJetSki.create(THREE, scene, SehirSahili);
+const jetSki = { group: jetSkiModel.group, label: 'Jet ski', speed: 0, steer: 0 };
+const berthZ = 0;
+jetSki.group.position.set(SehirSahili.limitAt(berthZ) + 2.7, SehirSahili.waterLevel, berthZ);
+jetSki.group.rotation.y = -1.04;
+const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.8});function mesh(w,h,d,c,x=0,y=0,z=0,parent=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));o.position.set(x,y,z);parent.add(o);return o}
+const airportPhoto = location.protocol === 'file:' && window.sahilLocalAirportPhoto
+  ? window.sahilLocalAirportPhoto
+  : 'acilis-pist.jpg';
+const region = SehirBolge.create(THREE, scene, airportPhoto);
+const buildings = SehirBinalari.create(THREE, scene, (x, z) => (x <= -200 && z >= 200) || (x >= 200 && z <= -200));
+buildings.push(...region.bounds);
+const flight = SehirUcus.create(THREE, region.flight, SehirHavaAraclari.create(THREE, scene), buildings, distantWorld.heightAt);
+const [airplane, helicopter] = flight.vehicles;
+function makeRoadSign(x, z, heading, text) {
+  const sign = new THREE.Group();
+  sign.position.set(x, 0, z);
+  sign.rotation.y = heading;
+  scene.add(sign);
+  for (const side of [-1, 1]) mesh(.1, 2.4, .11, 0x6f8990, side * 1.22, 1.2, 0, sign);
+  mesh(3.3, .94, .14, 0x1b525a, 0, 2.42, 0, sign);
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 144;
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#194e58';
+  context.fillRect(0, 0, 512, 144);
+  context.strokeStyle = '#d4e8e4';
+  context.lineWidth = 4;
+  context.strokeRect(10, 10, 492, 124);
+  context.fillStyle = '#fffdf1';
+  context.font = 'bold 60px Arial';
+  context.textAlign = 'center';
+  context.fillText(text, 256, 94, 455);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(3.25, .9), new THREE.MeshBasicMaterial({ map }));
+  face.position.set(0, 2.42, .075);
+  sign.add(face);
+}
+makeRoadSign(14, 11.7, -Math.PI / 2, 'KUMSAL ↑');
+makeRoadSign(388, 11.7, -Math.PI / 2, 'KUMSAL ↑');
+makeRoadSign(311, -215, 0, 'HAVALİMANI ↑');
+makeRoadSign(-247, 212, Math.PI, 'ÇÖL KASABASI ↑');
+const people = SehirKarakterleri.profiles;
+let selected = 0;
+let strideProgress = 0;
+let strideAmount = 0;
+const player = new THREE.Group();
+const avatars = people.map(person => SehirKarakterleri.create(THREE, person));
+avatars.forEach((avatar, index) => {
+  avatar.visible = index === selected;
+  player.add(avatar);
+});
+scene.add(player);
+player.position.set(-4.6, 0, 2);
+player.rotation.y = -Math.PI / 2;
+
+function motorcycle() {
+  const group = new THREE.Group();
+  group.name = 'Motosiklet';
+  mesh(.65, .65, 2.5, 0x252c30, 0, 1, 0, group);
+  mesh(.7, .22, 1, 0x202020, 0, 1.5, .3, group);
+  for (const z of [-1.1, 1.1]) {
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(.55, .16, 8, 16), mat(0x171717));
+    wheel.rotation.y = Math.PI / 2;
+    wheel.position.set(0, .55, z);
+    group.add(wheel);
+  }
+  group.position.set(8, 0, 7);
+  scene.add(group);
+
+  const modelScript = document.createElement('script');
+  modelScript.src = 'sehir-motor-model.js';
+  modelScript.addEventListener('load', () => {
+    const model = window.SehirMotorModel?.create(THREE);
+    if (!model) return;
+    for (const part of group.children) {
+      part.geometry.dispose();
+      part.material.dispose();
+    }
+    group.clear();
+    group.add(model);
+  }, { once: true });
+  document.head.append(modelScript);
+  return { group, type: 'motor', speed: 0, label: 'Motor' };
+}
+function bmw(x, z, heading, model, color, police = false) {
+  const group = BMWAraclari.create(THREE, { color, model, police });
+  group.position.set(x, 0, z);
+  group.rotation.y = heading;
+  scene.add(group);
+  return { group, type: 'araba', model, speed: 0, label: `BMW ${model}`, police };
+}
+const redM4 = bmw(0, 0, -Math.PI / 2, 'M4', 0xc41e2d);
+const blueM5 = bmw(-80, 10, Math.PI, 'M5', 0x325c94);
+const airportM5 = bmw(327, -238, -Math.PI / 2, 'M5', 0x2c465e);
+const missionCars = [redM4, blueM5, airportM5];
+const deliveredCars = new Set();
+const vehicles = [
+  redM4,
+  motorcycle(),
+  blueM5,
+  bmw(401, 27, Math.PI, 'M3', 0x66874c),
+  bmw(-233, 230, Math.PI / 2, 'M4', 0xd2a530),
+  airportM5,
+];
+const boardableLandVehicles = [...vehicles, ...flight.vehicles];
+let current = null;
+
+const traffic = [
+  { x: 94, z: 4.5, lane: 'east', pace: 16, model: 'M5', color: 0x5f7185 },
+  { x: 63, z: -4.5, lane: 'west', pace: 15, model: 'M3', color: 0xbabfc3 },
+  { x: -270, z: 84, lane: 'east', pace: 18, model: 'M3', color: 0x375989 },
+  { x: 40, z: 76, lane: 'west', pace: 16, model: 'M4', color: 0xb0b3bb },
+  { x: 186, z: -76, lane: 'east', pace: 14, model: 'M5', color: 0x40545d },
+  { x: -185, z: -84, lane: 'west', pace: 15, model: 'M3', color: 0x725239 },
+  { x: -76, z: 137, lane: 'north', pace: 17, model: 'M5', color: 0x2b384e, police: true },
+  { x: -84, z: -130, lane: 'south', pace: 13, model: 'M4', color: 0x848d9e },
+  { x: 84, z: -163, lane: 'north', pace: 17, model: 'M3', color: 0x975745 },
+  { x: 76, z: 318, lane: 'south', pace: 15, model: 'M5', color: 0xabaa94 },
+  { x: 300, z: 164, lane: 'west', pace: 16, model: 'M4', color: 0xd3d6db },
+  { x: 333, z: -244, lane: 'park', pace: 0, model: 'M5', color: 0x30394a, police: true },
+].map(({ x, z, lane, pace, model, color, police }) => {
+  const heading = { east: -Math.PI/2, west: Math.PI/2, north: 0, south: Math.PI, park: 0 }[lane];
+  return { ...bmw(x, z, heading, model, color, police), x, z, lane, pace, heading };
+});
+
+const uniform = { jacket: 0x25354b, shirt: 0x536375, pants: 0x232f41, uniform: true };
+const policeOfficers = [[315, -251, Math.PI], [330, -249, Math.PI * .8], [-89, 55, -Math.PI / 2]].map(([x, z, yaw]) => {
+  const officer = SehirKarakterleri.create(THREE, uniform);
+  officer.position.set(x, 0, z);
+  officer.rotation.y = yaw;
+  scene.add(officer);
+  return officer;
+});
+
+const marker = new THREE.Mesh(
+  new THREE.TorusGeometry(3.25, .13, 8, 40).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: 0xffd153 })
+);
+marker.name = 'Garaj görevi işareti';
+scene.add(marker);
+const $ = selector => document.querySelector(selector);
+const mission = $('#mission');
+const missionGuide = $('#missionGuide');
+const missionArrow = $('#missionArrow');
+const missionDistance = $('#missionDistance');
+const missionProgress = $('#missionProgress');
+const notice = $('#notice');
+const keys = {};
+let yaw = -Math.PI / 2;
+let last = performance.now();
+let gestureUntil = 0;
+const motionKeys = { arrowup: 'w', arrowdown: 's', arrowleft: 'a', arrowright: 'd' };
+const arrows = { w: 'arrowup', s: 'arrowdown', a: 'arrowleft', d: 'arrowright' };
+const touchKeys = new Map();
+const walkingDirection = new THREE.Vector3();
+const cameraAnchor = new THREE.Vector3();
+const cameraFocus = new THREE.Vector3();
+const cameraRay = new THREE.Ray();
+const cameraHit = new THREE.Vector3();
+const buildingBox = new THREE.Box3();
+const up = new THREE.Vector3(0, 1, 0);
+const vehicleAction = $('#vehicleAction');
+const shoreDistance = $('#shoreDistance');
+const shoreArrow = $('#shoreArrow');
+const swimStatus = $('#swimStatus');
+const destination = $('#destination');
+const speedPanel = $('#citySpeed');
+const speedValue = $('#speedValue');
+const carName = $('#carName');
+const flightPanel = $('#flightPanel');
+const flightAltitude = $('#flightAltitude');
+const flightHint = $('#flightHint');
+const flightLand = $('#flightLand');
+const characterSelect = $('#characterSelect');
+const fullscreenToggle = $('#fullscreenToggle');
+const motorCameraToggle = $('#motorCameraToggle');
+const kilometres = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
+const coarsePointer = matchMedia('(pointer: coarse)');
+const roadEnd = 400;
+const beachEntryX = 414;
+const destinations = {
+  shore: { label: 'Kumsal', x: beachEntryX },
+  jetSki: { label: 'Jet ski', point: jetSki.group.position },
+  airport: { label: 'Havalimanı', x: 320, z: -240 },
+  garage: { label: 'Servis garajı', point: region.garage },
+  airplane: { label: 'Uçak', point: airplane.group.position },
+  helicopter: { label: 'Helikopter', point: helicopter.group.position },
+  desert: { label: 'Çöl kasabası', x: -320, z: 320 },
+};
+let cameraPitch = .32;
+let motorView = false;
+let motorLookYaw = 0;
+let motorLookPitch = .24;
+let swimming = false;
+let immersion = 0;
+let strokePhase = 0;
+let strokePower = 0;
+const swimRange = 94;
+const wakeRipples = [0, .5].map(phase => {
+  const geometry = new THREE.RingGeometry(.91, 1, 36);
+  geometry.rotateX(-Math.PI / 2);
+  const material = new THREE.MeshBasicMaterial({ color: 0xe3fff9, transparent: true, opacity: 0, depthWrite: false });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.visible = false;
+  mesh.renderOrder = 2;
+  scene.add(mesh);
+  return { phase, mesh };
+});
+let noticeTimer;
+
+function explain(text) {
+  notice.textContent = text;
+  clearTimeout(noticeTimer);
+  if (text) noticeTimer = setTimeout(() => { notice.textContent = ''; }, 2900);
+}
+
+function isAircraft(vehicle) {
+  return vehicle === airplane || vehicle === helicopter;
+}
+
+const phone = SehirTelefon.create({
+  onRoute(key) {
+    if (!Object.hasOwn(destinations, key)) return;
+    destination.value = key;
+    updateNavigation();
+  },
+  onToggle(open) {
+    clearMovement();
+    if (open) document.exitPointerLock?.();
+  },
+});
+
+$('#gameTools').append($('#sehir-phone-toggle'));
+const fullscreen = SehirTamEkran.create({ button: fullscreenToggle });
+fullscreenToggle.addEventListener('click', clearMovement, { capture: true });
+people.forEach((person, index) => characterSelect.add(new Option(person.name, String(index))));
+characterSelect.value = String(selected);
+characterSelect.addEventListener('change', () => {
+  chooseCharacter(Number(characterSelect.value));
+  clearMovement();
+  characterSelect.blur();
+});
+
+function chooseCharacter(index) {
+  if (!people[index]) return;
+  selected = index;
+  avatars.forEach((avatar, avatarIndex) => { avatar.visible = avatarIndex === selected; });
+  characterSelect.value = String(selected);
+}
+
+function nearestVehicle() {
+  const jetDistance = Math.hypot(jetSki.group.position.x - player.position.x, jetSki.group.position.z - player.position.z);
+  let nearest = jetDistance < 4.6 ? jetSki : null;
+  if (swimming) return nearest;
+  let range = nearest ? jetDistance ** 2 : Infinity;
+  for (const candidate of boardableLandVehicles) {
+    if (deliveredCars.has(candidate)) continue;
+    const air = isAircraft(candidate);
+    const distance = air ? flight.boardingDistance(candidate, player.position) ** 2 : candidate.group.position.distanceToSquared(player.position);
+    if (distance >= range || distance >= (air ? candidate.boardingRange ** 2 : 36)) continue;
+    range = distance;
+    nearest = candidate;
+  }
+  return nearest;
+}
+
+function vehicleContains(vehicle, x, z, padding) {
+  const { position, rotation } = vehicle.group;
+  const dx = x - position.x;
+  const dz = z - position.z;
+  const cos = Math.cos(rotation.y);
+  const sin = Math.sin(rotation.y);
+  const { width = 1.1, length = 3.34 } = vehicle.group.userData.metrics ?? {};
+  return Math.abs(dx * cos - dz * sin) < width / 2 + padding &&
+    Math.abs(dx * sin + dz * cos) < length / 2 + padding;
+}
+
+function setMotorView(inside) {
+  motorView = inside;
+  motorLookYaw = 0;
+  motorLookPitch = .24;
+  motorCameraToggle.setAttribute('aria-pressed', String(inside));
+  document.body.classList.toggle('motor-cockpit', inside);
+}
+
+function toggleMotorCamera() {
+  if (current?.type !== 'motor' || phone.isOpen() || fullscreen.isHelpOpen()) return;
+  setMotorView(!motorView);
+  placeMotorRider();
+  updateCityCamera(1);
+}
+
+function interact() {
+  if (phone.isOpen() || fullscreen.isHelpOpen()) return;
+  if (current) {
+    const vehicle = current;
+    const delivering = atGarage(vehicle);
+    const onJetSki = vehicle === jetSki;
+    const inAircraft = isAircraft(vehicle);
+    if (inAircraft && !flight.canExit(vehicle)) {
+      explain(vehicle.airborne ? 'İnmek için önce L ile iniş yap.' : 'İnmek için aracın durmasını bekle.');
+      return;
+    }
+    const { position, rotation } = vehicle.group;
+    const cos = Math.cos(rotation.y);
+    const sin = Math.sin(rotation.y);
+    const door = inAircraft ? 3.5 : onJetSki ? 1.52 : vehicle.type === 'araba' ? 1.95 : 1.35;
+    vehicle.speed = 0;
+    const safeExit = [[-door, 0], [door, 0], [0, 3.75], [0, -3.75]].find(([side, along]) => {
+      const x = position.x + side * cos + along * sin;
+      const z = position.z - side * sin + along * cos;
+      return z >= -roadEnd && z <= roadEnd && !blocked(x, z, null);
+    });
+    if (!safeExit) {
+      explain('İnebilmek için aracı biraz açık bir yere çek.');
+      return;
+    }
+    const [side, along] = safeExit;
+    player.position.set(position.x + side * cos + along * sin, 0, position.z - side * sin + along * cos);
+    player.rotation.set(0, yaw, 0);
+    player.visible = true;
+    current = null;
+    if (motorView) setMotorView(false);
+    clearMovement();
+    updateSwim(.05, last / 1000, 0);
+    if (delivering) {
+      deliveredCars.add(vehicle);
+      vehicle.group.visible = false;
+      missionProgress.textContent = `${deliveredCars.size} / ${missionCars.length} araç garajda`;
+      explain('Araba garaja teslim edildi.');
+    } else {
+      explain(onJetSki ? 'Jet skiden indin.' : inAircraft ? 'Havalimanındasın.' : 'Araç park edildi. Yürüyerek devam edebilirsin.');
+    }
+  } else {
+    const nextVehicle = nearestVehicle();
+    if (!nextVehicle) {
+      explain(swimming ? 'Jet skiye biraz daha yaklaş.' : 'Araca biraz daha yaklaş.');
+      return;
+    }
+    current = nextVehicle;
+    current.speed = 0;
+    yaw = current.group.rotation.y;
+    player.visible = current === jetSki || current.type === 'motor';
+    if (current === jetSki) {
+      immersion = 0;
+      current.steer = 0;
+      placeJetRider();
+      updateSwim(0, last / 1000, 0);
+    } else if (current.type === 'motor') {
+      placeMotorRider();
+      updateCityCamera(1);
+    } else {
+      player.position.copy(current.group.position);
+    }
+    clearMovement();
+    if (isMissionCar(current)) {
+      destination.value = 'garage';
+      explain('Araba çalındı. Servis garajına götür.');
+    } else {
+      explain('');
+    }
+  }
+  document.body.classList.toggle('jet-riding', current === jetSki);
+  document.body.classList.toggle('air-riding', isAircraft(current));
+  updateMission();
+  updateNavigation();
+}
+
+function requestLanding() {
+  if (!isAircraft(current) || !flight.startLanding(current)) return;
+  clearMovement();
+  updateNavigation();
+}
+
+function updateNavigation() {
+  const nearby = current ? null : nearestVehicle();
+  const aircraft = isAircraft(current) ? current : null;
+  motorCameraToggle.hidden = current?.type !== 'motor';
+  const vehicleActions = {
+    airplane: ['Uçağa bin', 'Uçaktan in'],
+    helicopter: ['Helikoptere bin', 'Helikopterden in'],
+  };
+  let action = current ? 'Araçtan in' : 'Araca bin';
+  if (!current && isMissionCar(nearby)) action = 'Arabayı al';
+  if (current === jetSki) action = 'Jet skiden in';
+  if (nearby === jetSki) action = 'Jet skiye bin';
+  if (aircraft) action = vehicleActions[aircraft.type][1];
+  if (isAircraft(nearby)) action = vehicleActions[nearby.type][0];
+  const label = coarsePointer.matches ? action : `${action} (F)`;
+  if (vehicleAction.textContent !== label) vehicleAction.textContent = label;
+  vehicleAction.disabled = aircraft ? !flight.canExit(aircraft) : !current && !nearby;
+  const { x, z } = player.position;
+  const target = destinations[destination.value];
+  const point = target.point || target;
+  const dx = point.x - x;
+  const dz = (point.z ?? z) - z;
+  const distance = target === destinations.shore ? Math.max(0, Math.round(dx)) : Math.round(Math.hypot(dx, dz));
+  const arrived = target === destinations.shore ? distance === 0 : distance <= (target === destinations.jetSki ? 4 : 12);
+  const remaining = distance < 1000 ? `${distance} m` : `${kilometres.format(distance / 1000)} km`;
+  const description = arrived ? target.label : `${target.label} · ${remaining}`;
+  if (shoreDistance.textContent !== description) shoreDistance.textContent = description;
+  shoreArrow.hidden = arrived;
+  if (!arrived) {
+    const bearing = Math.atan2(-dx, -dz);
+    shoreArrow.style.transform = `rotate(${(yaw - bearing) * 180 / Math.PI}deg)`;
+  }
+  const altitude = aircraft ? Math.max(0, Math.round(aircraft.group.position.y - aircraft.start.y)) : 0;
+  flightPanel.hidden = !aircraft;
+  if (aircraft) {
+    const altitudeText = `${altitude} m irtifa`;
+    const hint = aircraft.approach?.accelerated ? 'Havalimanına hızlandırılmış dönüş'
+      : aircraft.approach ? 'Havalimanına iniş sürüyor'
+      : aircraft.airborne ? 'W / ↑ yüksel · S / ↓ alçal · A / D dön' : 'W / ↑ ile kalk';
+    if (flightAltitude.textContent !== altitudeText) flightAltitude.textContent = altitudeText;
+    if (flightHint.textContent !== hint) flightHint.textContent = hint;
+    flightLand.hidden = !aircraft.airborne;
+    flightLand.disabled = Boolean(aircraft.approach);
+  }
+  phone.update({ destination: destination.value, vehicle: current?.label ?? '', speed: Math.round(Math.abs(current?.speed ?? 0) * 3.6), altitude });
+  speedPanel.hidden = !current;
+  if (current) {
+    const readout = `${Math.round(Math.abs(current.speed) * 3.6)} km/sa`;
+    if (speedValue.textContent !== readout) speedValue.textContent = readout;
+    if (carName.textContent !== current.label) carName.textContent = current.label;
+  }
+}
+
+function clearMovement() {
+  for (const key of Object.keys(keys)) keys[key] = false;
+  for (const [id, button] of touchKeys) {
+    if (button.hasPointerCapture(id)) button.releasePointerCapture(id);
+    button.classList.remove('active');
+  }
+  touchKeys.clear();
+}
+
+function held(key) {
+  if (keys[key] || keys[arrows[key]]) return true;
+  for (const button of touchKeys.values()) {
+    if (button.dataset.move === key) return true;
+  }
+  return false;
+}
+
+vehicleAction.addEventListener('click', interact);
+motorCameraToggle.addEventListener('click', toggleMotorCamera);
+flightLand.addEventListener('click', requestLanding);
+destination.addEventListener('change', () => {
+  destination.blur();
+  updateNavigation();
+});
+for (const button of document.querySelectorAll('[data-move]')) {
+  button.addEventListener('pointerdown', event => {
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    touchKeys.set(event.pointerId, button);
+    button.classList.add('active');
+  });
+  for (const type of ['pointercancel', 'pointerup', 'lostpointercapture']) {
+    button.addEventListener(type, event => {
+      touchKeys.delete(event.pointerId);
+      if (![...touchKeys.values()].includes(button)) button.classList.remove('active');
+    });
+  }
+}
+addEventListener('keydown', event => {
+  const original = event.key.toLowerCase();
+  if (original === 'p' && !event.repeat && !fullscreen.isHelpOpen()) { event.preventDefault(); phone.toggle(); return; }
+  if (phone.isOpen() || fullscreen.isHelpOpen() || event.target === destination || event.target === characterSelect) return;
+  const key = motionKeys[original] || original;
+  if (motionKeys[original]) event.preventDefault();
+  if (event.repeat) return;
+  keys[original] = true;
+  if (key === 'f') interact();
+  if (key === 'c') toggleMotorCamera();
+  if (key === 'l') requestLanding();
+  if (key === 'g') { gestureUntil = performance.now()+1600; explain('El hareketi!'); }
+  if (['1', '2', '3'].includes(key)) chooseCharacter(Number(key) - 1);
+  if (key === 'r') location.reload();
+});
+addEventListener('keyup', event => { keys[event.key.toLowerCase()] = false; });
+addEventListener('blur', clearMovement);
+const canvas = renderer.domElement;
+function aim(dx, dy) {
+  if (motorView) {
+    motorLookYaw = THREE.MathUtils.clamp(motorLookYaw - dx * .0035, -.52, .52);
+    motorLookPitch = THREE.MathUtils.clamp(motorLookPitch + dy * .0035, -.12, .59);
+    return;
+  }
+  yaw -= dx * .0035;
+  cameraPitch = THREE.MathUtils.clamp(cameraPitch + dy * .0035, -.02, .88);
+}
+addEventListener('mousemove', event => {
+  if (document.pointerLockElement === canvas) aim(event.movementX, event.movementY);
+});
+let drag = null;
+canvas.addEventListener('pointerdown', event => {
+  if (phone.isOpen() || fullscreen.isHelpOpen() || event.button !== 0 || document.pointerLockElement === canvas) return;
+  if (event.pointerType === 'mouse' && canvas.requestPointerLock) {
+    Promise.resolve(canvas.requestPointerLock()).catch(() => {});
+  }
+  canvas.setPointerCapture(event.pointerId);
+  drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+});
+canvas.addEventListener('pointermove', event => {
+  if (event.pointerId !== drag?.id || document.pointerLockElement === canvas) return;
+  aim(event.clientX - drag.x, event.clientY - drag.y);
+  drag.x = event.clientX;
+  drag.y = event.clientY;
+});
+canvas.addEventListener('lostpointercapture', event => {
+  if (event.pointerId === drag?.id) drag = null;
+});
+function blocked(x, z, vehicle) {
+  if (vehicle === jetSki) {
+    const depth = x - SehirSahili.limitAt(z);
+    return depth < 1.75 || depth > swimRange;
+  }
+  const clearance = vehicle ? (vehicle.type === 'araba' ? 1.06 : .72) : .48;
+  const east = vehicle ? 418 : SehirSahili.limitAt(z) + swimRange;
+  if (x < -roadEnd || x > east) return true;
+  if (buildings.some(b => Math.abs(x - b.x) < b.halfWidth + clearance && Math.abs(z - b.z) < b.halfDepth + clearance)) return true;
+  return vehicles.some(parked => parked !== vehicle && !deliveredCars.has(parked) && vehicleContains(parked, x, z, clearance)) ||
+    traffic.some(car => vehicleContains(car, x, z, clearance));
+}
+
+function move(obj, dx, dz, vehicle = null) {
+  const { position } = obj;
+  const oldX = position.x;
+  const oldZ = position.z;
+  const nextX = position.x + dx;
+  const nextZ = THREE.MathUtils.clamp(position.z + dz, -roadEnd, roadEnd);
+  if (!blocked(nextX, position.z, vehicle)) position.x = nextX;
+  if (!blocked(position.x, nextZ, vehicle)) position.z = nextZ;
+  return Math.hypot(position.x - oldX, position.z - oldZ);
+}
+
+function updateSwim(dt, elapsed, distanceMoved, steer = 0) {
+  const { x, z } = player.position;
+  const inWater = !current && x - SehirSahili.limitAt(z) > .8;
+  if (inWater !== swimming) {
+    swimming = inWater;
+    swimStatus.hidden = !swimming;
+    document.body.classList.toggle('swimming', swimming);
+  }
+  immersion += (Number(swimming) - immersion) * (1 - Math.exp(-10 * dt));
+  strokePower += (Number(swimming && distanceMoved > .002) - strokePower) * (1 - Math.exp(-7 * dt));
+  strokePhase += dt * (1.9 + strokePower * 4.8);
+  if (!current) {
+    const surface = SehirSahili.waveHeightAt(x, z, elapsed);
+    player.position.y = immersion * (surface - .22 + Math.sin(strokePhase * 2) * .035);
+  }
+  const avatar = avatars[selected];
+  if (current?.type === 'motor') placeMotorRider(steer);
+  else if (current === jetSki) avatar.userData.ride(jetSki.steer);
+  else if (immersion > .015) avatar.userData.swim(strokePhase, strokePower, immersion);
+  else avatar.userData.pose(Math.sin(strideProgress) * strideAmount, elapsed * 1000 < gestureUntil);
+}
+
+function updateRipples(elapsed) {
+  const { x, z } = player.position;
+  for (const { phase, mesh } of wakeRipples) {
+    mesh.visible = swimming && player.visible;
+    if (!mesh.visible) continue;
+    const wave = (elapsed * (.65 + strokePower * .65) + phase) % 1;
+    const tail = strokePower * (.35 + wave * .95);
+    const rippleX = x + Math.sin(player.rotation.y) * tail;
+    const rippleZ = z + Math.cos(player.rotation.y) * tail;
+    mesh.position.set(rippleX, SehirSahili.waveHeightAt(rippleX, rippleZ, elapsed) + .055, rippleZ);
+    mesh.rotation.y = player.rotation.y;
+    mesh.scale.set(.29 + wave * .62, 1, .41 + wave * .81);
+    mesh.material.opacity = (1 - wave) * (.18 + strokePower * .22);
+  }
+}
+
+function updateMovement(dt, elapsed) {
+  const forward = Number(Boolean(held('w'))) - Number(Boolean(held('s')));
+  const steer = Number(Boolean(held('d'))) - Number(Boolean(held('a')));
+  let walked = 0;
+  if (isAircraft(current)) {
+    const previousHeading = current.group.rotation.y;
+    const wasLanding = Boolean(current.approach);
+    flight.update(current, dt, forward, steer);
+    yaw += current.group.rotation.y - previousHeading;
+    player.position.copy(current.group.position);
+    if (wasLanding && !current.approach) {
+      clearMovement();
+      explain('İniş tamamlandı. F ile inebilirsin.');
+    }
+  } else if (current === jetSki) {
+    const targetSpeed = forward > 0 ? 13.3 : forward < 0 ? -3.4 : 0;
+    jetSki.speed += (targetSpeed - jetSki.speed) * (1 - Math.exp(-dt * 1.3));
+    jetSki.steer += (steer - jetSki.steer) * (1 - Math.exp(-dt * 9));
+    const turn = -jetSki.steer * dt * 1.7 * Math.min(Math.abs(jetSki.speed) / 3.2, 1) * Math.sign(jetSki.speed);
+    jetSki.group.rotation.y += turn;
+    yaw += turn;
+    const heading = jetSki.group.rotation.y;
+    const moved = move(jetSki.group, -Math.sin(heading) * jetSki.speed * dt, -Math.cos(heading) * jetSki.speed * dt, jetSki);
+    if (moved === 0 && dt > 0) jetSki.speed = 0;
+  } else if (current) {
+    const car = current.type === 'araba';
+    const targetSpeed = forward > 0 ? (car ? 43 : 26) : forward < 0 ? -9 : 0;
+    const response = forward ? 1.05 : 1.62;
+    current.speed += (targetSpeed - current.speed) * (1 - Math.exp(-dt * response));
+    const grip = THREE.MathUtils.lerp(1.92, .98, Math.min(Math.abs(current.speed) / 42, 1));
+    const turn = -steer * dt * grip * Math.min(Math.abs(current.speed) / 4, 1) * Math.sign(current.speed);
+    current.group.rotation.y += turn;
+    yaw += turn;
+    const heading = current.group.rotation.y;
+    const moved = move(current.group, -Math.sin(heading) * current.speed * dt, -Math.cos(heading) * current.speed * dt, current);
+    if (moved < .002) current.speed = 0;
+    player.position.copy(current.group.position);
+  } else if (forward || steer) {
+    walkingDirection.set(steer, 0, -forward).normalize().applyAxisAngle(up, yaw);
+    const speed = swimming ? 4.1 : (keys.shift ? 13 : 8);
+    const stride = speed * dt;
+    walked = move(player, walkingDirection.x * stride, walkingDirection.z * stride);
+    player.rotation.y = Math.atan2(-walkingDirection.x, -walkingDirection.z);
+  }
+  jetSkiModel.update(elapsed, jetSki.speed, jetSki.steer);
+  if (current === jetSki) placeJetRider();
+  strideProgress += walked * 4.4;
+  strideAmount += ((walked > .002 ? .53 : 0) - strideAmount) * Math.min(1, dt * 12);
+  updateSwim(dt, elapsed, walked, steer);
+}
+
+function placeJetRider() {
+  jetSkiModel.deck.getWorldPosition(player.position);
+  jetSkiModel.deck.getWorldQuaternion(player.quaternion);
+}
+
+function placeMotorRider(steer = 0) {
+  player.position.copy(current.group.position);
+  player.rotation.copy(current.group.rotation);
+  avatars[selected].userData.rideMotor(steer, motorView);
+}
+
+function updateTraffic(dt, elapsed) {
+  const wrap = value => THREE.MathUtils.euclideanModulo(value + 405, 810) - 405;
+  for (const car of traffic) {
+    const { group, pace, heading } = car;
+    if (pace) {
+      const nextX = wrap(group.position.x - Math.sin(heading) * pace * dt);
+      const nextZ = wrap(group.position.z - Math.cos(heading) * pace * dt);
+      const pedestrian = !current && Math.hypot(nextX - player.position.x, nextZ - player.position.z) < 3.4;
+      if (!pedestrian && !vehicles.some(vehicle => !deliveredCars.has(vehicle) && vehicleContains(vehicle, nextX, nextZ, 2.1))) {
+        group.position.set(nextX, 0, nextZ);
+      }
+    }
+    group.visible = group.position.distanceToSquared(player.position) < 165 ** 2;
+    if (group.visible && car.police && pace) {
+      const redFlash = elapsed % 1.12 < .56;
+      group.userData.sirenRed.emissiveIntensity = redFlash ? 1.3 : .12;
+      group.userData.sirenBlue.emissiveIntensity = redFlash ? .12 : 1.3;
+    }
+  }
+  for (const officer of policeOfficers) officer.visible = officer.position.distanceToSquared(player.position) < 115 ** 2;
+}
+
+function isMissionCar(vehicle) {
+  return missionCars.includes(vehicle) && !deliveredCars.has(vehicle);
+}
+
+function atGarage(vehicle) {
+  return isMissionCar(vehicle) && vehicle.group.position.distanceToSquared(region.garage) < 3.8 ** 2;
+}
+
+function updateMission() {
+  let target = null;
+  let text = 'Tüm arabalar garajda. Şehri keşfetmeye devam edebilirsin.';
+  if (isMissionCar(current)) {
+    target = region.garage;
+    text = 'Sarı halkayı takip et ve arabayı servis garajına götür.';
+  } else if (deliveredCars.size < missionCars.length) {
+    let bestDistance = Infinity;
+    for (const car of missionCars) {
+      if (!isMissionCar(car)) continue;
+      const distance = player.position.distanceToSquared(car.group.position);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        target = car.group.position;
+      }
+    }
+    text = 'Sarı halkadaki arabaya yaklaş ve F ile al.';
+  }
+  marker.visible = Boolean(target);
+  if (target) marker.position.set(target.x, .18, target.z);
+  missionGuide.hidden = !target || isMissionCar(current);
+  if (!missionGuide.hidden) {
+    const dx = target.x - player.position.x;
+    const dz = target.z - player.position.z;
+    const distance = Math.round(Math.hypot(dx, dz));
+    const text = `Görev aracı · ${distance} m`;
+    if (missionDistance.textContent !== text) missionDistance.textContent = text;
+    missionArrow.style.transform = `rotate(${(yaw - Math.atan2(-dx, -dz)) * 180 / Math.PI}deg)`;
+  }
+  if (mission.textContent !== text) mission.textContent = text;
+}
+
+function updateCityCamera(smoothing) {
+  if (motorView) {
+    avatars[selected].userData.motorEye.getWorldPosition(camera.position);
+    cameraAnchor.set(0, 0, .54 * Math.max(0, .9 - camera.aspect)).applyAxisAngle(up, current.group.rotation.y);
+    camera.position.add(cameraAnchor);
+    cameraFocus.set(0, -Math.sin(motorLookPitch), -Math.cos(motorLookPitch))
+      .applyAxisAngle(up, current.group.rotation.y + motorLookYaw).add(camera.position);
+    camera.lookAt(cameraFocus);
+    sky.position.copy(camera.position);
+    return;
+  }
+  const p = player.position;
+  let radius = THREE.MathUtils.lerp(10, 7.5, immersion);
+  if (isAircraft(current)) radius = current === airplane ? 26 : 20;
+  else if (current === jetSki) radius = 8.2;
+  else if (current) radius = current.type === 'motor' ? 9.8 : 15;
+  const anchorHeight = THREE.MathUtils.lerp(2, 1.85, immersion);
+  cameraAnchor.set(0, anchorHeight + Math.sin(cameraPitch) * radius, Math.cos(cameraPitch) * radius);
+  cameraAnchor.applyAxisAngle(up, yaw).add(p);
+  camera.position.lerp(cameraAnchor, smoothing);
+  const focusHeight = current === jetSki ? .58 : THREE.MathUtils.lerp(1.6, .45, immersion);
+  cameraFocus.set(p.x, p.y + focusHeight, p.z);
+  cameraRay.origin.copy(cameraFocus);
+  cameraRay.direction.subVectors(camera.position, cameraFocus);
+  let visibleDistance = cameraRay.direction.length();
+  cameraRay.direction.normalize();
+  for (const { x, z, halfWidth, halfDepth, height = 23.8 } of buildings) {
+    if (Math.abs(p.x - x) > halfWidth + visibleDistance || Math.abs(p.z - z) > halfDepth + visibleDistance) continue;
+    buildingBox.min.set(x - halfWidth, -.1, z - halfDepth);
+    buildingBox.max.set(x + halfWidth, height, z + halfDepth);
+    if (cameraRay.intersectBox(buildingBox, cameraHit)) {
+      visibleDistance = Math.min(visibleDistance, Math.max(.5, cameraHit.distanceTo(cameraFocus) - .35));
+    }
+  }
+  cameraRay.at(visibleDistance, camera.position);
+  camera.lookAt(cameraFocus);
+  sky.position.copy(camera.position);
+}
+
+function updateFlightView(elapsed) {
+  const horizon = Math.max(0, camera.position.y - 85);
+  const near = motorView ? .04 : horizon > 20 ? 1.2 : .12;
+  const fov = motorView ? THREE.MathUtils.lerp(100, 68, Math.min(camera.aspect / 1.22, 1)) : 60;
+  const far = 1350 + horizon * 3.8;
+  if (camera.near !== near || camera.fov !== fov || Math.abs(camera.far - far) > Math.max(20, far * .015)) {
+    camera.near = near;
+    camera.fov = fov;
+    camera.far = far;
+    camera.updateProjectionMatrix();
+  }
+  scene.fog.near = 115 + horizon * 1.12;
+  scene.fog.far = 740 + horizon * 3;
+  distantWorld.update(camera.position, scene.fog.far, elapsed);
+}
+
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.max(0, Math.min((now - last) / 1000, .05));
+  last = now;
+  const elapsed = now / 1000;
+  if (!phone.isOpen() && !fullscreen.isHelpOpen()) {
+    updateMovement(dt, elapsed);
+    if (atGarage(current)) interact();
+    updateMission();
+    updateCityCamera(1 - Math.exp(-dt * 10));
+    updateNavigation();
+  }
+  updateRipples(elapsed);
+  updateTraffic(dt, elapsed);
+  coast.update(elapsed);
+  boats.update(elapsed);
+  swimmers.update(elapsed, player.position);
+  shark.update(elapsed, player.position);
+  beachVisitors.update(elapsed, player.position);
+  region.update(elapsed);
+  for (const aircraft of flight.vehicles) aircraft.model.update(elapsed, aircraft.power, current === aircraft);
+  updateFlightView(elapsed);
+  renderer.render(scene, camera);
+}
+updateCityCamera(1);
+updateMission();
+updateNavigation();
+explain(coarsePointer.matches ? 'Kamerayı çevirmek için ekranı sürükle.' : 'Kamerayı çevirmek için oyun ekranına tıkla.');
+let resizePending = false;
+function scheduleGameResize() {
+  if (resizePending) return;
+  resizePending = true;
+  requestAnimationFrame(() => {
+    resizePending = false;
+    const { width, height } = gameViewport();
+    document.body.style.setProperty('--game-width', `${width}px`);
+    document.body.style.setProperty('--game-height', `${height}px`);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    renderer.setSize(width, height, false);
+  });
+}
+
+function resetControlsAndResize() {
+  clearMovement();
+  scheduleGameResize();
+}
+
+addEventListener('resize', scheduleGameResize);
+window.visualViewport?.addEventListener('resize', scheduleGameResize);
+screen.orientation?.addEventListener?.('change', resetControlsAndResize);
+addEventListener('orientationchange', resetControlsAndResize);
+document.addEventListener('fullscreenchange', resetControlsAndResize);
+document.addEventListener('webkitfullscreenchange', resetControlsAndResize);
+requestAnimationFrame(loop);
+}
+
+async function startLosAngeles() {
+  document.body.classList.add('la-mode');
+  const view = document.createElement('main');
+  view.id = 'laView';
+  view.innerHTML = '<div class="la-loading" role="status"><h1>Los Angeles</h1><p>Harita hazırlanıyor…</p><a href="?">← Sahil Şehri</a></div>';
+  document.body.append(view);
+  const files = ['sehir-la-harita.js', 'sehir-la-arazi.js', 'sehir-la-binalar.js', 'sehir-la-yapilar.js', 'sehir-los-angeles.js'];
+  const load = source => new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = source;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error(`${source} açılamadı.`));
+      document.head.append(script);
+  });
+  const photo = load('sehir-la-fotograf.js').then(() => window.SehirLAFotograf, () => null);
+  try {
+    await Promise.all(files.map(load));
+    window.SehirLosAngeles.start(THREE, view, photo);
+  } catch (error) {
+    console.error(error);
+    view.querySelector('.la-loading p').textContent = 'Los Angeles yüklenemedi. Sayfayı yenileyip yeniden dene.';
+  }
+}
+
+if (new URLSearchParams(location.search).get('mod') === 'los-angeles') {
+  startLosAngeles();
+} else {
+  try {
+    startGame();
+  } catch (error) {
+    showGameError(error);
+  }
+}
+</script></body></html>
