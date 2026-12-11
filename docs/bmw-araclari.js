@@ -5,21 +5,35 @@
     M3: { front: -2.38, rear: 2.40, beam: .968, roof: 1.43, axle: 1.43, shoulder: .86, windshield: -.61, backlight: .95, flatBack: 1.37, tallGrille: .39, fourDoors: true },
     M4: { front: -2.40, rear: 2.36, beam: .977, roof: 1.37, axle: 1.43, shoulder: .84, windshield: -.51, backlight: .82, flatBack: 1.60, tallGrille: .49, fourDoors: false },
     M5: { front: -2.48, rear: 2.52, beam: 1.014, roof: 1.49, axle: 1.50, shoulder: .91, windshield: -.64, backlight: 1.03, flatBack: 1.42, tallGrille: .28, fourDoors: true },
+    crossover: {
+      label: 'Kıyı Crossover', plate: '06 C 10', front: -2.22, rear: 2.28, beam: 1.02, roof: 1.71,
+      axle: 1.39, shoulder: 1.04, windshield: -.64, backlight: 1.64, flatBack: 2.14,
+      fourDoors: true, clearance: .30, wheelRadius: .405, noseLift: .17, hatch: true, rails: true,
+    },
+    wagon: {
+      label: 'Kıyı Sport Touring', plate: '06 T 20', front: -2.42, rear: 2.45, beam: .955, roof: 1.47,
+      axle: 1.45, shoulder: .88, windshield: -.62, backlight: 1.54, flatBack: 2.25,
+      fourDoors: true, clearance: .21, wheelRadius: .36, noseLift: .015, hatch: true,
+    },
   };
 
   const cabinet = new WeakMap();
   const glyphs = {
     '0': ['111', '101', '101', '101', '111'],
+    '1': ['010', '110', '010', '010', '111'],
+    '2': ['111', '001', '111', '100', '111'],
     '3': ['111', '001', '111', '001', '111'],
     '4': ['101', '101', '111', '001', '001'],
     '5': ['111', '100', '111', '001', '111'],
     '6': ['111', '100', '111', '101', '111'],
     'İ': ['010', '000', '111', '010', '111'],
+    C: ['111', '100', '100', '100', '111'],
     L: ['100', '100', '100', '100', '111'],
     M: ['10001', '11011', '10101', '10001', '10001'],
     O: ['111', '101', '101', '101', '111'],
     P: ['110', '101', '110', '100', '100'],
     S: ['111', '100', '111', '001', '111'],
+    T: ['111', '010', '010', '010', '010'],
   };
 
   function cacheOf(THREE) {
@@ -39,7 +53,7 @@
       policeBlue: standard(0x14385f, .46, .15, { side: THREE.DoubleSide }),
       policeWhite: standard(0xf2f4f2, .32, .45),
     };
-    const cache = { presetMaterials, bodyPaints: new Map(), models: new Map(), standard };
+    const cache = { presetMaterials, bodyPaints: new Map(), models: new Map(), wheels: new Map(), standard };
     cabinet.set(THREE, cache);
     return cache;
   }
@@ -130,9 +144,13 @@
 
   function shell(b, p) {
     const rearDeck = p.shoulder + (p.fourDoors ? .068 : .031);
+    const lift = p.noseLift ?? 0;
+    const clearance = p.clearance ?? .21;
+    const wheelRadius = p.wheelRadius ?? .358;
+    const archRadius = wheelRadius + .074;
     const sections = [
-      [p.front, .776, .589, .614], [p.front + .15, .92, .678, .706],
-      [p.front + .38, .974, .743, .776], [-p.axle, 1, p.shoulder - .016, p.shoulder + .024],
+      [p.front, .776, .589 + lift, .614 + lift], [p.front + .15, .92, .678 + lift, .706 + lift],
+      [p.front + .38, .974, .743 + lift, .776 + lift], [-p.axle, 1, p.shoulder - .016, p.shoulder + .024],
       [-.85, .991, p.shoulder, p.shoulder + .033], [-.40, .976, p.shoulder, p.shoulder + .025],
       [.28, .966, p.shoulder, p.shoulder + .019], [.85, .987, p.shoulder + .006, p.shoulder + .039],
       [p.axle, 1.012, p.shoulder + .023, rearDeck], [p.rear - .22, .991, p.shoulder - .01, rearDeck - .012],
@@ -141,7 +159,7 @@
     const zValues = [...sections.map(section => section[0])];
     for (let z = p.front + .055; z < p.rear; z += .061) zValues.push(z);
     for (const sign of [-1, 1]) {
-      for (let step = 0; step <= 12; step++) zValues.push(sign * p.axle + .432 * Math.cos(step * Math.PI / 12));
+      for (let step = 0; step <= 12; step++) zValues.push(sign * p.axle + archRadius * Math.cos(step * Math.PI / 12));
     }
     const vertices = [];
     const indices = [];
@@ -151,8 +169,8 @@
       const [fraction, shoulder, top] = interpolate(sections, z);
       const width = fraction * p.beam;
       const nearAxle = Math.abs(Math.abs(z) - p.axle);
-      const arch = nearAxle < .432 ? .357 + Math.sqrt(.432 ** 2 - nearAxle ** 2) : .21;
-      const sill = Math.min(shoulder - .025, Math.max(.21, arch));
+      const arch = nearAxle < archRadius ? wheelRadius - .001 + Math.sqrt(archRadius ** 2 - nearAxle ** 2) : clearance;
+      const sill = Math.min(shoulder - .025, Math.max(clearance, arch));
       const waist = sill + .38 * (shoulder - sill);
       const points = [
         [-.937, sill], [-.995, waist], [-.987, shoulder], [-.75, top - .023], [-.38, top - .007],
@@ -230,6 +248,7 @@
       b.rod('body', [x * .742, pillarBottom, -1.165], [x * .611, p.roof - .047, p.windshield + .06], .032);
       b.rod('anodized', [x * .792, pillarBottom, p.fourDoors ? .31 : .51], [x * .644, p.roof - .042, p.fourDoors ? .30 : .51], .029);
       b.rod('body', [x * .755, pillarBottom, p.flatBack - .02], [x * .628, p.roof - .052, p.backlight - .12], .033);
+      if (p.hatch) b.rod('anodized', [x * .788, pillarBottom, 1.12], [x * .646, p.roof - .043, 1.09], .023);
       b.rod('anodized', [x * .754, glassBase + .009, -1.11], [x * .747, glassBase + .009, p.flatBack - .02], .027);
       b.box('body', x * .888, glassBase + .096, -.94, .245, .116, .187, side * .22);
       b.box('glass', x * .90, glassBase + .09, -.843, .218, .073, .028, side * .22);
@@ -241,7 +260,8 @@
 
   function tireAndRim(THREE, b, side, p, z) {
     const tireWidth = .270;
-    const radius = .358;
+    const radius = p.wheelRadius ?? .358;
+    const scale = radius / .358;
     const centerX = side * (p.beam - .099);
     const axis = [side, 0, 0];
     const rimPlane = centerX + side * (tireWidth / 2 + .009);
@@ -255,14 +275,18 @@
     for (let i = 0; i < 5; i++) {
       const angle = i * Math.PI * 2 / 5;
       const polar = (theta, distance) => [rimPlane + side * .032, radius + Math.cos(theta) * distance, z + Math.sin(theta) * distance];
-      const branch = polar(angle, .148);
-      b.rod('alloy', polar(angle, .066), branch, .014);
-      b.rod('alloy', branch, polar(angle + .15, .244), .011);
-      b.rod('alloy', branch, polar(angle - .13, .244), .011);
+      const branch = polar(angle, .148 * scale);
+      b.rod('alloy', polar(angle, .066 * scale), branch, .014);
+      b.rod('alloy', branch, polar(angle + .15, .244 * scale), .011);
+      b.rod('alloy', branch, polar(angle - .13, .244 * scale), .011);
     }
     b.circle('alloy', [rimPlane + side * .033, radius, z], .104, .021, axis);
     b.circle('blue', [rimPlane + side * .045, radius, z], .045, .010, axis);
-    b.box('redLens', rimPlane + side * .020, radius + .105, z - .168, .014, .092, .084);
+  }
+
+  function brakeCaliper(b, side, p, z) {
+    const face = side * (p.beam + .065);
+    b.box('redLens', face, (p.wheelRadius ?? .358) + .105, z - .168, .014, .092, .084);
   }
 
   function lettering(b, text, width, center, toPoint, role) {
@@ -290,7 +314,7 @@
     b.box('anodized', ...backing, .44, .135, .026);
     b.box('white', 0, y, z + side * .016, .415, .115, .010);
     b.box('blue', side * -.174, y, z + side * .023, .056, .115, .006);
-    const code = police ? '06 POL 05' : `06 M${model.slice(1)} 06`;
+    const code = police ? '06 POL 05' : profiles[model].plate ?? `06 M${model.slice(1)} 06`;
     const point = (center, x, rise, size) => [[side * (center[0] + x + .024), center[1] + rise, center[2]], [size * .83, size * .89, .008]];
     lettering(b, code, .309, [0, y, z + side * .025], point, 'grill');
   }
@@ -364,6 +388,43 @@
     roundel(THREE, b, [0, .707, z + .013], true);
   }
 
+  function hatchTrim(b, p) {
+    const nose = p.front - .017;
+    const tail = p.rear + .022;
+    const lift = p.noseLift;
+    const halfWidth = p.beam;
+    b.box('body', 0, .422 + lift, nose + .065, halfWidth * 1.68, .255, .215);
+    b.box('anodized', 0, .309 + lift, nose + .026, halfWidth * 1.71, .095, .204);
+    b.box('grill', 0, .588 + lift, nose - .012, p.rails ? .88 : 1.03, .132, .036);
+    for (const y of [.552, .589, .625]) b.box('alloy', 0, y + lift, nose - .035, .82, .008, .016);
+    b.box('alloy', 0, .695 + lift, nose + .016, .094, .029, .021);
+    b.box('body', 0, .445 + lift * .55, tail - .036, halfWidth * 1.74, .28, .195);
+    b.box('anodized', 0, .31 + lift * .55, tail - .012, halfWidth * 1.71, .13, .17);
+    b.box('alloy', 0, .361 + lift * .55, tail + .081, p.rails ? .74 : .47, .039, .028);
+    const deck = p.shoulder - .128;
+    if (!p.rails) b.box('redLed', 0, deck + .035, tail - .002, halfWidth * 1.47, .019, .03);
+    for (const side of [-1, 1]) {
+      const lamp = [
+        [side * .468, .648 + lift, nose - .021], [side * .776, .670 + lift, nose + .026],
+        [side * .897, .708 + lift, nose + .147], [side * .868, .753 + lift, nose + .147],
+        [side * .717, .742 + lift, nose + .031], [side * .465, .711 + lift, nose - .021],
+      ];
+      const fan = side > 0 ? [0, 2, 1, 0, 3, 2, 0, 4, 3, 0, 5, 4] : [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5];
+      b.surface('headlamp', lamp, fan);
+      b.rod('whiteLed', [side * .486, .680 + lift, nose - .025], [side * .761, .705 + lift, nose + .017], .011);
+      b.rod('whiteLed', [side * .761, .705 + lift, nose + .017], [side * .887, .735 + lift, nose + .140], .011);
+      b.box('grill', side * .577, .420 + lift, nose - .052, .255, .078, .032, side * .13);
+      b.box('redLens', side * .651, deck + .008, tail + .003, .354, p.rails ? .138 : .086, .048, side * -.16);
+      b.box('redLed', side * .650, deck + .035, tail + .031, .310, .021, .022, side * -.13);
+      if (p.rails) {
+        b.box('redLed', side * .796, deck + .015, tail + .007, .023, .099, .034);
+        const railX = side * .458;
+        for (const z of [-.36, 1.18]) b.box('anodized', railX, p.roof + .029, z, .067, .087, .14);
+        b.rod('alloy', [railX, p.roof + .075, -.42], [railX, p.roof + .075, 1.23], .023);
+      }
+    }
+  }
+
   function policeTrim(b, p) {
     for (const mirror of [-1, 1]) {
       const strokes = [[-.69, .70], [.45, .70], [1.01, .539], [-.69, .487]];
@@ -383,32 +444,56 @@
     const p = profiles[model];
     shell(b, p);
     cabin(b, p, police);
-    front(THREE, b, p);
-    rear(THREE, b, p);
-    for (const side of [-1, 1]) {
-      for (const z of [-p.axle, p.axle]) tireAndRim(THREE, b, side, p, z);
-      b.box('anodized', side * (p.beam - .050), .220, -.005, .097, .071, 1.848);
+    if (p.hatch) hatchTrim(b, p);
+    else {
+      front(THREE, b, p);
+      rear(THREE, b, p);
     }
-    plate(b, p.front - .054, .348, -1, police, model);
-    plate(b, p.rear + .049, .513, 1, police, model);
+    for (const side of [-1, 1]) {
+      for (const z of [-p.axle, p.axle]) brakeCaliper(b, side, p, z);
+      b.box('anodized', side * (p.beam - .050), (p.clearance ?? .21) + .010, -.005, .097, .071, 1.848);
+    }
+    plate(b, p.front - .054, p.hatch ? .432 + p.noseLift : .348, -1, police, model);
+    plate(b, p.rear + .049, .513 + (p.noseLift ?? 0) * .55, 1, police, model);
     if (police) policeTrim(b, p);
     return b.build();
+  }
+
+  function wheelGeometries(THREE, cache, model) {
+    if (cache.wheels.has(model)) return cache.wheels.get(model);
+    const profile = profiles[model];
+    const radius = profile.wheelRadius ?? .358;
+    const offset = profile.beam - .099;
+    const template = [-1, 1].map(side => {
+      const b = meshBuilder(THREE);
+      tireAndRim(THREE, b, side, profile, 0);
+      return { x: side * offset, parts: b.build().map(part => {
+        part.geometry.translate(-side * offset, -radius, 0);
+        return part;
+      }) };
+    });
+    cache.wheels.set(model, template);
+    return template;
   }
 
   function create(THREE, { color = 0x356189, model = 'M3', police = false } = {}) {
     const cache = cacheOf(THREE);
     const type = Object.hasOwn(profiles, model) ? model : 'M3';
+    const profile = profiles[type];
     const variant = `${type}:${Boolean(police)}`;
     if (!cache.models.has(variant)) cache.models.set(variant, prepare(THREE, type, police));
     const paint = new THREE.Color(color);
     const key = paint.getHex();
-    if (!police && !cache.bodyPaints.has(key)) cache.bodyPaints.set(key, cache.standard(paint, .32, .37));
+    if (!police && !cache.bodyPaints.has(key)) cache.bodyPaints.set(key, new THREE.MeshPhysicalMaterial({ color: paint, roughness: .30, metalness: .41, clearcoat: .78, clearcoatRoughness: .24, envMapIntensity: .75 }));
 
     const car = new THREE.Group();
-    car.name = police ? `BMW ${type} Polis` : `BMW ${type}`;
+    const label = profile.label ?? `BMW ${type}`;
+    car.name = police ? `${label} Polis` : label;
+    car.userData.label = car.name;
+    car.userData.paintColor = police ? cache.presetMaterials.policeWhite.color.getHex() : key;
     car.userData.model = type;
     car.userData.police = Boolean(police);
-    car.userData.metrics = { width: profiles[type].beam * 2, length: profiles[type].rear - profiles[type].front, roof: profiles[type].roof };
+    car.userData.metrics = { width: profile.beam * 2, length: profile.rear - profile.front, roof: profile.roof };
     const materials = {
       ...cache.presetMaterials,
       body: police ? cache.presetMaterials.policeWhite : cache.bodyPaints.get(key),
@@ -420,6 +505,30 @@
       car.userData.sirenBlue = materials.sirenBlue;
     }
     for (const { role, geometry } of cache.models.get(variant)) car.add(new THREE.Mesh(geometry, materials[role]));
+    const axles = [[], []];
+    const { axle } = profile;
+    const wheelRadius = profile.wheelRadius ?? .358;
+    for (const { x, parts } of wheelGeometries(THREE, cache, type)) {
+      [-axle, axle].forEach((z, i) => {
+        const pivot = new THREE.Group();
+        const wheel = new THREE.Group();
+        pivot.position.set(x, wheelRadius, z);
+        for (const { role, geometry } of parts) wheel.add(new THREE.Mesh(geometry, materials[role]));
+        pivot.add(wheel);
+        car.add(pivot);
+        axles[i].push({ pivot, wheel });
+      });
+    }
+    let wheelAngle = 0;
+    let frontTurn = 0;
+    car.userData.roll = (travel, steer, dt) => {
+      wheelAngle = THREE.MathUtils.euclideanModulo(wheelAngle - travel / wheelRadius, Math.PI * 2);
+      frontTurn = THREE.MathUtils.lerp(frontTurn, -.32 * steer, 1 - Math.exp(-dt * 10));
+      for (const { pivot } of axles[0]) pivot.rotation.y = frontTurn;
+      for (const axle of axles) {
+        for (const { wheel } of axle) wheel.rotation.x = wheelAngle;
+      }
+    };
     return car;
   }
 

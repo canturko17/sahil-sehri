@@ -2,6 +2,10 @@
 
 window.SehirTelefon = (() => {
   const routes = {
+    school: { label: 'Kıyı Meslek Okulu', point: [138, 58], shape: 'M3 20h18M5 20V9l7-5 7 5v11M10 20v-6h4v6M8 11h8', note: 'Girişe yürüyerek yaklaş. Kontrol tamamlanınca sınıfa geçebilirsin.' },
+    work: { label: 'Liman Market', point: [161, 58], shape: 'M3 8h18l-2-4H5L3 8v3h18V8M5 11v9h14v-9M9 20v-5h6v5', note: 'Kasaya yaklaşarak vardiyaya başlayabilirsin. Sertifika ücretini artırır.' },
+    home: { label: 'Çınar Evi', point: [138, 77], shape: 'M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6', note: 'Evin fiyatını girişte görebilir ve yeterli bakiyen varsa satın alabilirsin.' },
+    custody: { label: 'Adliye', point: [161, 77], shape: 'M3 8l9-4 9 4H3zm2 3v6m5-6v6m4-6v6m5-6v6M3 20h18', note: 'Adliye ve Nezarethaneyi ziyaret etmek için girişe yürüyerek yaklaş.' },
     airport: { label: 'Havalimanı', point: [86, 39], shape: 'M4 20h16M6 20v-9l6-5 6 5v9M9 14h6m-3 0v6M3 11l9-7 9 7', note: 'Terminal, uçak pisti ve helikopter alanı havalimanında. Yön göstergesini takip et.' },
     garage: { label: 'Servis garajı', point: [109, 44], shape: 'M3 20V9l9-5 9 5v11M6 20V11h12v9M6 14h12M6 17h12', note: 'İşaretli arabaları havalimanının doğusundaki servis garajına götür. Sarı halkaya kadar sür.' },
     airplane: { label: 'Uçak', point: [111, 25], shape: 'M12 3v18m0-14 8 6v3l-8-3-8 3v-3zm0 11 3 3m-3-3-3 3', note: 'Pistte park eden uçağa yaklaş. Uçuş kontrolleri araca bindiğinde görünür.' },

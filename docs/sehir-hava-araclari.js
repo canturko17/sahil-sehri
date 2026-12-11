@@ -517,9 +517,55 @@
     };
   }
 
+  function createParkedJet(T, stripe = 0x386482, tail = 0x244659) {
+    const group = new T.Group();
+    group.name = 'Bölgesel yolcu jeti';
+    const m = palette(T), b = builder(T);
+    const trim = new T.MeshStandardMaterial({ color: tail, roughness: .4, metalness: .18, side: T.DoubleSide });
+    const model = fuselage(T, b, m, [
+      [-15.8, .21, 3.16, .26], [-15.54, .62, 3.23, .55], [-14.92, 1.01, 3.37, .88],
+      [-13.85, 1.34, 3.41, 1.16], [-12.2, 1.55, 3.38, 1.46], [-9.6, 1.58, 3.35, 1.55],
+      [-1, 1.6, 3.35, 1.55], [8.8, 1.60, 3.35, 1.55], [10.7, 1.48, 3.41, 1.40],
+      [12.65, 1.12, 3.67, 1.02], [14.35, .69, 3.86, .64], [15.7, .22, 4.03, .24], [16.06, .12, 4.08, .14],
+    ], [0xe5e4dc, stripe, 0xe1b995]);
+    for (const side of [-1, 1]) {
+      const angle = theta => side > 0 ? theta : Math.PI - theta;
+      wrappedWindow(b, model, m.glazing, [-14.3, -12.6], angle(.44), angle(1.14), .06, .055);
+      wrappedWindow(b, model, m.glazing, [-12.67, -11.9], angle(.33), angle(.85), .05, .048);
+      for (let z = -10.45; z < 10; z += .73) {
+        wrappedWindow(b, model, m.glazing, [z, z + .34], angle(.12), angle(.34), .085, .042);
+      }
+      for (const z of [-11.7, 8.8]) {
+        const door = [[z, .61], [z + .68, .61], [z + .68, -.61], [z, -.61], [z, .61]]
+          .map(([along, theta]) => model.surface(along, angle(theta), .032));
+        for (let edge = 0; edge < door.length - 1; edge += 1) b.rod(m.black, door[edge], door[edge + 1], .018);
+      }
+      wing(b, m.ivory, [[1.35, 2.82, -4.35, 3.6, .34], [5.5, 2.95, -1.62, 3.55, .28],
+        [9.1, 3.26, .36, 4.44, .19], [13.35, 3.71, 3.28, 5.34, .115]], side);
+      wing(b, trim, [[13.4, 3.73, 3.3, 5.33, .12], [14.45, 4.42, 4.21, 5.63, .085]], side);
+      wing(b, m.ivory, [[.35, 4.05, 10.5, 14.77, .21], [3.25, 4.35, 12.22, 15.19, .12],
+        [5.29, 4.69, 13.58, 15.8, .075]], side);
+      b.rod(m.silver, [side * 5.14, 2.93, -1.8], [side * 5.19, 2.53, -.6], .48);
+      b.ball(m.ivory, [side * 5.19, 1.9, -1.16], [.96, .94, 2.07]);
+      b.cylinder(m.silver, [side * 5.19, 1.9, -2.67], .80, .23, [0, 0, 1]);
+      b.cylinder(m.black, [side * 5.19, 1.9, -2.795], .68, .035, [0, 0, 1]);
+      b.cylinder(m.silver, [side * 5.19, 1.9, -2.83], .21, .14, [0, 0, 1]);
+      b.rod(m.silver, [side * 1.28, 1.99, 1.8], [side * 1.94, .58, 1.92], .12);
+      tire(T, b, m, side * 1.78, 1.92, .45, .28);
+      tire(T, b, m, side * 2.14, 1.92, .45, .28);
+      b.ball(side === -1 ? m.beaconRed : m.beaconGreen, [side * 14.42, 4.47, 4.49], [.13, .1, .11]);
+    }
+    fin(b, [[4.02, 7.95], [6.21, 9.5], [9.45, 12.22], [9.39, 13.9],
+      [8.61, 14.26], [4.14, 15.20]], trim, .14);
+    b.rod(m.silver, [0, 2.13, -10.47], [0, .49, -10.47], .115);
+    for (const x of [-.18, .18]) tire(T, b, m, x, -10.47, .32, .24);
+    b.build(group);
+    return group;
+  }
+
   function create(THREE, scene) {
     return { airplane: makeAirplane(THREE, scene), helicopter: makeHelicopter(THREE, scene) };
   }
 
-  window.SehirHavaAraclari = { create };
+  window.SehirHavaAraclari = { create, createParkedJet };
 })();

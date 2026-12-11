@@ -1,0 +1,117 @@
+:root { --city-panel: #182120ed; --city-line: #e1dac539; --city-accent: #e9d9ab; }
+body > .hud {
+  background: var(--city-panel);
+  border: 1px solid var(--city-line);
+  border-left: 3px solid #baa574;
+  box-shadow: 0 12px 42px #171a263d;
+  text-shadow: none;
+}
+.hud h1.game-logo { color: #f3efe5; font-size: clamp(17px, 2.8vw, 28px); letter-spacing: .09em; text-shadow: none; }
+.hud h1.game-logo span { color: var(--city-accent); font-size: inherit; text-shadow: none; }
+.hud #cityLifeSummary { color: #e7dcc3; font-weight: 700; }
+.hud #lifeArea { color: #f7f4eb; }
+.hud #schoolRecess { color: var(--city-accent); font-variant-numeric: tabular-nums; font-weight: 700; }
+.hud #lifeArea:empty, .hud #mission:empty { display: none; }
+.hud #mission { color: #d9c89c; }
+.hud .character-picker select, .shore-nav, .shore-nav .destination, .bottom, #gameTools button, .vehicle-action {
+  background-color: var(--city-panel);
+  border-color: var(--city-line);
+}
+.bottom { color: #eeeadf; border: 1px solid var(--city-line); }
+.notice { z-index: 3; color: #f2eddf; background: #202724f5; border: 1px solid var(--city-line); white-space: normal; text-align: center; max-width: min(440px, 58vw); }
+#lifeAction {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--edge-bottom) + 66px);
+  transform: translateX(-50%);
+  z-index: 2;
+  min-height: 46px;
+  max-width: calc(100% - 30px);
+  padding: 8px 18px;
+  border: 1px solid #e8d7ab;
+  border-radius: 4px;
+  color: #211f19;
+  background: var(--city-accent);
+  font: 700 15px/1.25 Arial, sans-serif;
+  cursor: pointer;
+}
+#lifeAction:disabled { color: #ebe3d1; border-color: #aaa089; background: #343931; cursor: default; }
+#lifeAction:focus-visible, #schoolStand:focus-visible, #homePurchase button:focus-visible, #schoolQuiz :is(input, button):focus-visible { outline: 2px solid #fff7e1; outline-offset: 3px; }
+#schoolStand {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--edge-bottom) + 120px);
+  z-index: 2;
+  transform: translateX(-50%);
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #b1ac98;
+  border-radius: 4px;
+  background: #283632;
+  color: #f3eee0;
+  font: 650 15px/1.25 Arial, sans-serif;
+  cursor: pointer;
+}
+.city-interior .shore-nav, .city-interior .vehicle-action { visibility: hidden; }
+#homePurchase {
+  width: min(414px, calc(100% - 28px));
+  padding: 24px;
+  color: #f3eee0;
+  background: #202724;
+  border: 1px solid #a49675;
+  border-radius: 6px;
+}
+#homePurchase::backdrop { background: #151b1abf; }
+#homePurchase h2 { margin: 0; font-size: 24px; }
+#homePurchase p { margin: 12px 0 18px; line-height: 1.5; }
+#homePurchase form > div { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+#homePurchase button { min-height: 44px; padding: 7px 14px; border: 1px solid #a49675; border-radius: 4px; background: #313934; color: #f3eee0; font: inherit; cursor: pointer; }
+#homePurchase button[value="buy"] { color: #211f19; background: var(--city-accent); font-weight: 700; }
+#homePurchase button:disabled { opacity: .52; cursor: default; }
+
+#schoolQuiz {
+  width: min(420px, calc(100% - 24px));
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: clamp(16px, 4vw, 25px);
+  color: #f3eee0;
+  background: #202724;
+  border: 1px solid #a49675;
+  border-radius: 8px;
+}
+#schoolQuiz::backdrop { background: #151b1abf; }
+#schoolQuiz h2 { margin: 0; font-size: 24px; }
+#schoolQuiz .school-quiz-progress { margin: 4px 0 0; color: #dad3be; }
+#schoolQuizQuestion { margin: 14px 0; color: var(--city-accent); font: 750 clamp(27px, 8vw, 36px)/1.1 Arial, sans-serif; }
+#schoolQuiz label { display: block; margin-bottom: 5px; font-weight: 700; }
+#schoolQuiz input {
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 12px;
+  border: 1px solid #a49675;
+  border-radius: 4px;
+  background: #151c19;
+  color: inherit;
+  font: 600 20px/1.25 Arial, sans-serif;
+}
+#schoolQuiz input[aria-invalid="true"] { border-color: #ffa794; }
+#schoolQuizFeedback { min-height: 1.25em; margin: 6px 0 10px; color: #ffb4a4; font-size: 14px; }
+.school-quiz-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.school-quiz-actions button {
+  min-height: 44px;
+  padding: 7px 14px;
+  border: 1px solid #a49675;
+  border-radius: 4px;
+  background: #313934;
+  color: #f3eee0;
+  font: inherit;
+  cursor: pointer;
+}
+.school-quiz-actions button[type="submit"] { background: var(--city-accent); color: #211f19; font-weight: 700; }
+
+@media (max-width: 740px), (pointer: coarse) {
+  #lifeAction { bottom: calc(var(--edge-bottom) + 149px); min-height: 44px; }
+  #schoolStand { bottom: calc(var(--edge-bottom) + 201px); }
+  .notice { max-width: min(310px, calc(100% - 30px)); }
+}

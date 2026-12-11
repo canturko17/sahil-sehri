@@ -50,7 +50,7 @@
     });
   }
 
-  function create(THREE) {
+  function createSport(THREE) {
     let preparedParts = assetsByThree.get(THREE);
     if (!preparedParts) {
       preparedParts = buildParts(THREE);
@@ -64,6 +64,321 @@
       mesh.name = material.name;
       model.add(mesh);
     }
+    return model;
+  }
+
+  const variants = {
+    roadster: { name: 'Roadster', paint: 0x636c56, stripe: 0xd8c8a2, seat: 0x463025, radius: .329, tire: .115 },
+    adventure: { name: 'Macera motosikleti', paint: 0xd3d3c9, stripe: 0xd06433, seat: 0x1d2225, radius: .357, tire: .103 },
+  };
+  const variantModels = new WeakMap();
+
+  function buildVariant(T, style) {
+    const bike = variants[style];
+    const adventure = style === 'adventure';
+    const material = (color, roughness = .47, metalness = 0, rest = {}) =>
+      new T.MeshStandardMaterial({ color, roughness, metalness, ...rest });
+    const rubber = material(0x16181a, .96);
+    const steel = material(0x2a2e30, .43, .7);
+    const alloy = material(0xadb0aa, .34, .66);
+    const casing = material(0x575d61, .56, .54);
+    const paint = new T.MeshPhysicalMaterial({
+      color: bike.paint, roughness: .36, metalness: .29, clearcoat: .54, clearcoatRoughness: .25,
+    });
+    const stripe = material(bike.stripe, .37, .21);
+    const seat = material(bike.seat, .88);
+    const lamp = material(0xf1eee2, .15, .12, { emissive: 0xece9d8, emissiveIntensity: .64 });
+    const amber = material(0xd8a044, .29, .06, { emissive: 0xe39137, emissiveIntensity: .62 });
+    const stop = material(0xb52c32, .24, .19, { emissive: 0xbb1722, emissiveIntensity: .55 });
+    const screen = material(0x85a7b6, .14, .17, { transparent: true, opacity: .62, depthWrite: false, side: T.DoubleSide });
+    const meshes = new Map();
+    const up = new T.Vector3(0, 1, 0);
+    const transverse = new T.Vector3(1, 0, 0);
+    const grouped = new T.Group();
+    grouped.name = bike.name;
+    const offset = new T.Vector3();
+    const length = new T.Vector3();
+    const normal = new T.Quaternion();
+    const transform = new T.Matrix4();
+
+    function part(color, geometry, x, y, z, rotation = null) {
+      transform.makeRotationFromQuaternion(rotation || normal.identity());
+      transform.setPosition(x, y, z);
+      geometry.applyMatrix4(transform);
+      const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+      if (flat !== geometry) geometry.dispose();
+      if (!meshes.has(color)) meshes.set(color, { positions: [], normals: [] });
+      const batch = meshes.get(color);
+      for (const value of flat.attributes.position.array) batch.positions.push(value);
+      for (const value of flat.attributes.normal.array) batch.normals.push(value);
+      flat.dispose();
+    }
+
+    function box(color, w, h, d, x, y, z, pitch = 0) {
+      part(color, new T.BoxGeometry(w, h, d), x, y, z,
+        pitch ? normal.setFromAxisAngle(transverse, pitch) : null);
+    }
+
+    function rod(color, radius, a, b, sides = 12) {
+      offset.fromArray(a);
+      length.fromArray(b).sub(offset);
+      const distance = length.length();
+      offset.addScaledVector(length, .5);
+      part(color, new T.CylinderGeometry(radius, radius, distance, sides), offset.x, offset.y, offset.z,
+        normal.setFromUnitVectors(up, length.normalize()));
+    }
+
+    function disk(color, radius, depth, x, y, z) {
+      rod(color, radius, [x - depth / 2, y, z], [x + depth / 2, y, z], 24);
+    }
+
+    function oval(color, rx, ry, rz, x, y, z, tilt = 0) {
+      const geometry = new T.SphereGeometry(1, 18, 12);
+      geometry.scale(rx, ry, rz);
+      part(color, geometry, x, y, z, tilt ? normal.setFromAxisAngle(transverse, tilt) : null);
+    }
+
+    // Longitudinal stations keep the tank smooth and leave the rider's knee space open.
+    function shell(color, stations) {
+      const vertices = [];
+      const triangles = [];
+      const sides = 24;
+      for (let ring = 0; ring < stations.length; ring++) {
+        const [z, y, halfWidth, halfHeight] = stations[ring];
+        for (let slice = 0; slice < sides; slice++) {
+          const angle = slice * Math.PI * 2 / sides;
+          vertices.push(halfWidth * Math.cos(angle), y + halfHeight * Math.sin(angle), z);
+          if (ring === 0) continue;
+          const a = (ring - 1) * sides + slice;
+          const b = (ring - 1) * sides + (slice + 1) % sides;
+          triangles.push(a, b, a + sides, b, b + sides, a + sides);
+        }
+      }
+      const geometry = new T.BufferGeometry();
+      geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
+      geometry.setIndex(triangles);
+      geometry.computeVertexNormals();
+      part(color, geometry, 0, 0, 0);
+    }
+
+    function fender(color, center, radial, width, front) {
+      const points = [];
+      const faces = [];
+      for (let i = 0; i <= 16; i++) {
+        const angle = (front ? -.98 : -.80) + i * (front ? 1.76 : 1.58) / 16;
+        const y = radial * Math.cos(angle);
+        const z = center + radial * Math.sin(angle);
+        points.push(-width / 2, y + bike.radius - .021, z, 0, y + bike.radius + .009, z,
+          width / 2, y + bike.radius - .021, z);
+        if (!i) continue;
+        for (const section of [0, 1]) {
+          const a = (i - 1) * 3 + section;
+          const b = i * 3 + section;
+          faces.push(a, b, a + 1, a + 1, b, b + 1, a, a + 1, b, a + 1, b + 1, b);
+        }
+      }
+      const geometry = new T.BufferGeometry();
+      geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3));
+      geometry.setIndex(faces);
+      const sided = geometry.toNonIndexed();
+      geometry.dispose();
+      sided.computeVertexNormals();
+      part(color, sided, 0, 0, 0);
+    }
+
+    const front = -.89;
+    const rear = .82;
+    for (const z of [front, rear]) {
+      const wheelRadius = bike.radius - bike.tire / 2;
+      const tireShape = new T.TorusGeometry(wheelRadius, bike.tire / 2, 9, 36);
+      part(rubber, tireShape, 0, bike.radius, z, normal.setFromAxisAngle(up, Math.PI / 2));
+      if (!adventure) disk(steel, wheelRadius - .02, .047, 0, bike.radius, z);
+      for (const side of [-1, 1]) {
+        const rim = new T.TorusGeometry(wheelRadius - .03, .013, 7, 32);
+        part(alloy, rim, side * .044, bike.radius, z, normal.setFromAxisAngle(up, Math.PI / 2));
+      }
+      disk(alloy, z === front ? .165 : .123, .016, .088, bike.radius, z);
+      disk(steel, .071, .147, 0, bike.radius, z);
+      const spokes = adventure ? 11 : 5;
+      for (let spoke = 0; spoke < spokes; spoke++) {
+        const angle = spoke * 2 * Math.PI / spokes;
+        const y = bike.radius + (wheelRadius - .027) * Math.cos(angle);
+        const endZ = z + (wheelRadius - .027) * Math.sin(angle);
+        for (const side of [-1, 1]) {
+          rod(alloy, adventure ? .0045 : .012, [-side * .029, bike.radius, z], [side * .049, y, endZ], 6);
+        }
+      }
+    }
+
+    fender(adventure ? steel : paint, front - .025, adventure ? .458 : .375, adventure ? .184 : .171, true);
+    fender(steel, rear, bike.radius + .06, .18, false);
+    shell(paint, adventure ? [
+      [-.66, .99, .008, .03], [-.51, 1.055, .178, .119], [-.37, 1.056, .275, .171],
+      [-.17, 1.037, .264, .163], [0, 1.006, .205, .129], [.18, .953, .117, .052], [.24, .94, .007, .016],
+    ] : [
+      [-.58, 1, .006, .024], [-.46, 1.034, .137, .091], [-.27, 1.032, .218, .142],
+      [-.046, 1.016, .214, .124], [.145, .978, .139, .067], [.222, .977, .008, .016],
+    ]);
+    oval(alloy, .057, .013, .058, 0, adventure ? 1.21 : 1.162, -.197);
+    box(stripe, .075, .011, .131, 0, adventure ? 1.216 : 1.157, -.082, -.08);
+    shell(steel, [[.08, .912, .015, .018], [.18, .91, .147, .046], [.48, .904, .157, .054],
+      [.804, .866, .128, .054], [1.02, .831, .057, .031], [1.048, .824, .007, .012]]);
+    shell(seat, [[.12, .949, .008, .012], [.18, .963, .121, .035], [.34, .967, .137, .032],
+      [.49, .973, .145, .038], [.74, .974, .143, .041], [.89, .957, .11, .03], [.97, .938, .008, .01]]);
+    oval(stop, .118, .025, .023, 0, .854, 1.014);
+
+    for (const side of [-1, 1]) {
+      const x = side * .137;
+      rod(alloy, .036, [x, .331, front], [x, .824, -.585]);
+      rod(steel, .05, [x, .64, -.703], [x, 1.124, -.419]);
+      rod(steel, .038, [side * .185, .365, rear], [side * .174, .681, .305]);
+      rod(casing, .026, [side * .149, .411, .675], [side * .153, .898, .465]);
+      rod(steel, .032, [side * .129, .45, .174], [side * .18, .869, -.452]);
+      rod(steel, .023, [side * .145, .45, .162], [side * .163, .831, .45]);
+      rod(steel, .022, [side * .084, 1.13, -.483], [side * .268, 1.214, -.376]);
+      rod(alloy, .019, [side * .238, 1.211, -.391], [side * .39, 1.261, -.357]);
+      rod(rubber, .027, [side * .322, 1.239, -.369], [side * .447, 1.278, -.345]);
+      rod(alloy, .010, [side * .313, 1.25, -.389], [side * .421, 1.259, -.432]);
+      rod(steel, .009, [side * .331, 1.251, -.365], [side * .475, 1.465, -.457]);
+      oval(steel, .087, .035, .023, side * .479, 1.465, -.453);
+      oval(alloy, .074, .026, .012, side * .481, 1.467, -.438);
+      rod(steel, .022, [side * .159, .422, .155], [side * .266, .422, .155]);
+      rod(rubber, .018, [side * .202, .423, .155], [side * .283, .423, .155]);
+      oval(amber, .033, .017, .027, side * .22, .951, -.728);
+      oval(amber, .035, .017, .029, side * .162, .838, .987);
+    }
+
+    oval(steel, .169, .192, .229, 0, .512, .06, -.1);
+    oval(casing, .185, .109, .163, 0, .479, .097);
+    const finCount = adventure ? 3 : 8;
+    for (let fin = 0; fin < finCount; fin++) {
+      const y = .567 + fin * (adventure ? .041 : .022);
+      box(fin % 2 ? casing : alloy, .255 - fin * .007, .013, .261 - fin * .008, 0, y, -.086, -.25);
+    }
+    rod(alloy, .028, [.125, .58, -.187], [.196, .367, -.298]);
+    rod(alloy, .031, [.196, .367, -.298], [.219, .305, .23]);
+    const mufflerHeight = adventure ? .648 : .37;
+    rod(steel, .043, [.219, .305, .23], [.248, mufflerHeight, .63]);
+    rod(casing, adventure ? .072 : .064, [.248, mufflerHeight, .59], [.25, mufflerHeight + .066, 1.026]);
+    rod(alloy, .052, [.25, mufflerHeight + .061, 1.004], [.25, mufflerHeight + .071, 1.067]);
+    rod(steel, .032, [.25, mufflerHeight + .067, 1.059], [.25, mufflerHeight + .073, 1.078]);
+
+    if (adventure) {
+      shell(stripe, [[-.831, 1.041, .006, .027], [-.752, 1.091, .123, .083], [-.635, 1.1, .161, .101],
+        [-.467, 1.107, .192, .113], [-.361, 1.083, .129, .065], [-.322, 1.052, .012, .023]]);
+      for (const side of [-1, 1]) {
+        oval(steel, .076, .042, .037, side * .079, 1.09, -.743);
+        oval(lamp, .049, .023, .013, side * .075, 1.09, -.777);
+        box(steel, .14, .11, .34, side * .185, .918, .777);
+        rod(steel, .018, [side * .242, .69, -.357], [side * .305, .579, -.204]);
+        rod(steel, .018, [side * .305, .579, -.204], [side * .263, .47, .015]);
+        rod(steel, .018, [side * .263, .47, .015], [side * .132, .499, .183]);
+        oval(stripe, .084, .029, .052, side * .418, 1.265, -.411);
+      }
+      shell(stripe, [[.738, .931, .019, .01], [.91, .92, .071, .016], [1.109, .928, .084, .015], [1.177, .925, .021, .011]]);
+      const windshield = new T.BufferGeometry();
+      windshield.setAttribute('position', new T.Float32BufferAttribute([
+        -.135, 1.144, -.662, 0, 1.145, -.695, .135, 1.144, -.662,
+        -.155, 1.407, -.542, 0, 1.459, -.587, .155, 1.407, -.542,
+      ], 3));
+      windshield.setIndex([0, 1, 3, 1, 4, 3, 1, 2, 4, 2, 5, 4]);
+      windshield.computeVertexNormals();
+      part(screen, windshield, 0, 0, 0);
+      box(steel, .19, .072, .13, 0, 1.165, -.454, -.23);
+      box(alloy, .146, .008, .084, 0, 1.201, -.451, -.23);
+    } else {
+      rod(steel, .109, [0, 1.023, -.674], [0, 1.023, -.783], 26);
+      rod(alloy, .111, [0, 1.023, -.769], [0, 1.023, -.799], 26);
+      rod(lamp, .094, [0, 1.023, -.793], [0, 1.023, -.803], 26);
+      box(alloy, .18, .015, .011, 0, 1.015, -.808);
+      for (const side of [-1, 1]) {
+        oval(steel, .072, .052, .068, side * .076, 1.162, -.472, -.26);
+        oval(alloy, .056, .012, .053, side * .076, 1.212, -.472, -.26);
+      }
+    }
+
+    for (const [color, { positions, normals }] of meshes) {
+      const geometry = new T.BufferGeometry();
+      geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+      geometry.setAttribute('normal', new T.Float32BufferAttribute(normals, 3));
+      geometry.computeBoundingSphere();
+      grouped.add(new T.Mesh(geometry, color));
+    }
+    grouped.userData.metrics = { width: 1.14, length: 2.42 };
+    return grouped;
+  }
+
+  function variant(THREE, style) {
+    if (!variantModels.has(THREE)) variantModels.set(THREE, new Map());
+    const styles = variantModels.get(THREE);
+    if (!styles.has(style)) styles.set(style, buildVariant(THREE, style));
+    return styles.get(style).clone();
+  }
+
+  const clusters = {
+    sport: { y: 1.295, z: -.516, width: .155, height: .084, depth: .044, tilt: -1.24, accent: '#8dd3ed' },
+    roadster: { y: 1.247, z: -.455, width: .169, height: .098, depth: .029, tilt: -1.14, accent: '#ead2a2' },
+    adventure: { y: 1.231, z: -.448, width: .177, height: .099, depth: .023, tilt: -1.14, accent: '#d6e5bd' },
+  };
+
+  function addSpeedometer(T, model, style) {
+    const { y, z, width, height, depth, tilt, accent } = clusters[style];
+    const cluster = new T.Group();
+    cluster.name = 'Motosiklet hız göstergesi';
+    cluster.position.set(0, y, z);
+    cluster.rotation.x = tilt;
+    model.add(cluster);
+
+    const housing = new T.Mesh(
+      new T.BoxGeometry(width + .018, height + .014, depth),
+      new T.MeshStandardMaterial({ color: 0x262c2d, roughness: .47, metalness: .32 })
+    );
+    housing.position.z = -depth * .5 - .002;
+    cluster.add(housing);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 144;
+    const ctx = canvas.getContext('2d');
+    const texture = new T.CanvasTexture(canvas);
+    texture.colorSpace = T.SRGBColorSpace;
+    const face = new T.Mesh(new T.PlaneGeometry(width, height), new T.MeshBasicMaterial({ map: texture, toneMapped: false }));
+    cluster.add(face);
+    const glass = ctx.createLinearGradient(0, 0, 0, 144);
+    glass.addColorStop(0, '#25323a');
+    glass.addColorStop(.44, '#15232a');
+    glass.addColorStop(1, '#101b22');
+    let previous = -1;
+
+    model.userData.updateSpeed = speedKmh => {
+      const speed = Number.isFinite(speedKmh) ? Math.round(Math.abs(speedKmh)) : 0;
+      if (speed === previous) return;
+      previous = speed;
+      ctx.fillStyle = glass;
+      ctx.fillRect(0, 0, 256, 144);
+      ctx.strokeStyle = '#52656e';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(3, 3, 250, 138);
+      for (let tick = 0; tick < 12; tick++) {
+        ctx.fillStyle = tick < speed / 13 ? accent : '#50636a';
+        ctx.fillRect(16 + tick * 19, 15, 13, 8);
+      }
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 78px monospace';
+      ctx.fillStyle = '#f4f7ed';
+      ctx.fillText(String(speed), 128, 100, 222);
+      ctx.font = 'bold 24px sans-serif';
+      ctx.fillStyle = accent;
+      ctx.fillText('km/sa', 128, 128);
+      texture.needsUpdate = true;
+    };
+    model.userData.updateSpeed(0);
+  }
+
+  function create(THREE, style = 'sport') {
+    const kind = Object.hasOwn(variants, style) ? style : 'sport';
+    const model = kind === 'sport' ? createSport(THREE) : variant(THREE, kind);
+    addSpeedometer(THREE, model, kind);
     return model;
   }
 

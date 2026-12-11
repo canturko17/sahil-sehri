@@ -71,3 +71,6 @@ body.la-mode > :not(#laView):not(script):not(style) { display: none; }
   .la-actions { flex-wrap: wrap; justify-content: end; max-width: 52vw; right: calc(8px + env(safe-area-inset-right)); }
   .la-route-row button, .la-route-row select { min-height: 40px !important; }
 }
+
+#la-camera[aria-pressed="true"] { background: #f0dec0; color: #1f2c2b; border-color: #f0dec0; }
+.la-stats .speed-gauge { margin-bottom: 6px; }

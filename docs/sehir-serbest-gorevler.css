@@ -1,0 +1,73 @@
+#gameTools .city-jobs-launch,
+.city-jobs-menu button,
+.city-job-status button {
+  min-height: 44px;
+  padding: 5px 9px;
+  background: #102432eb;
+  color: #fff;
+  border: 1px solid #aac6c8;
+  border-radius: 9px;
+  font: 700 12px/1.15 Arial, sans-serif;
+  cursor: pointer;
+}
+
+#gameTools .city-jobs-launch:disabled { opacity: .55; cursor: default; }
+#gameTools .city-jobs-launch:focus-visible,
+.city-jobs-menu button:focus-visible,
+.city-job-status button:focus-visible { outline: 2px solid #ffdc78; outline-offset: 3px; }
+
+.city-jobs-menu {
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 36px));
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 28px);
+  padding: 20px;
+  overflow: auto;
+  color: #f4f6ed;
+  background: #132935;
+  border: 1px solid #819b9b;
+  border-radius: 16px;
+  box-shadow: 0 20px 54px #071217ad;
+  font: 15px/1.45 Arial, sans-serif;
+}
+
+.city-jobs-menu::backdrop { background: #07191db5; }
+.city-jobs-menu h2 { margin: 0 0 14px; font-size: 24px; }
+.city-jobs-menu h3 { margin: 0; font-size: 17px; }
+.city-jobs-menu article { padding: 12px 0; border-top: 1px solid #35515b; }
+.city-jobs-menu article p { margin: 4px 0 8px; color: #cfdbd8; }
+.city-jobs-menu article small { font-size: 13px; color: #ffdb9a; }
+.city-jobs-menu article button { display: block; margin-top: 8px; min-width: 78px; color: #172730; background: #f3cd82; }
+.city-jobs-menu .city-jobs-close { margin-top: 2px; min-width: 76px; }
+
+.city-job-status {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--edge-top) + 54px);
+  right: var(--edge-right);
+  width: min(220px, calc(48vw - var(--edge-right)));
+  padding: 10px;
+  color: #f7f5e9;
+  background: #102432ed;
+  border: 1px solid #839f9e;
+  border-radius: 10px;
+  font: 13px/1.35 Arial, sans-serif;
+}
+
+.city-job-status[hidden] { display: none; }
+.city-job-title { color: #ffdc90; }
+.city-job-status p { margin: 4px 0; }
+.city-job-distance { color: #ffdc90; font-variant-numeric: tabular-nums; }
+.city-job-arrow { display: inline-block; }
+.city-job-status button { margin-top: 4px; }
+.city-job-running .shore-nav { visibility: hidden; }
+
+@media (max-width: 400px) {
+  #gameTools .city-jobs-launch { padding-inline: 5px; font-size: 11px; }
+  #gameTools.has-city-jobs #fullscreenToggle { max-width: 64px; padding-inline: 5px; }
+  .city-job-status { padding: 7px; font-size: 12px; }
+}
+
+@media (max-height: 465px) and (orientation: landscape) {
+  .city-jobs-menu { padding: 12px 16px; }
+  .city-job-status { top: calc(var(--edge-top) + 48px); width: min(183px, calc(34vw - var(--edge-right))); padding: 6px 8px; }
+}
